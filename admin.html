@@ -260,7 +260,9 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
   background:var(--paper); border:1px solid var(--gold-deep); border-radius:50%; font-size:0.68rem; padding:4px;
   line-height:1.15; overflow:hidden;
 }
-.seating-seat.empty{border-style:dashed; border-color:var(--ink-soft); color:var(--ink-soft); font-style:italic;}
+.seating-seat.empty{border-style:dashed; border-color:var(--ink-soft); color:var(--ink-soft); font-style:italic; cursor:pointer;}
+.seating-seat.empty:hover{border-color:var(--gold-deep); color:var(--gold-deep);}
+button.mini-item{font-family:var(--sans); color:var(--ink);}
 .mesa-table .mesa-label{font-weight:500;}
 .mesa-table .mesa-seats{font-size:0.68rem; color:var(--ink-soft);}
 .mesa-table .mesa-delete{position:absolute; top:-9px; right:-9px; width:18px; height:18px; border-radius:50%; background:var(--warn); color:var(--paper); border:none; font-size:0.7rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;}
@@ -976,6 +978,7 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
     </div>
     <div class="modal-body">
       <div class="seating-ring" id="seatingRing"></div>
+      <div id="seatingAssignPicker"></div>
     </div>
   </div>
 </div>
@@ -2524,9 +2527,20 @@ function wireMesaDrag(){
 }
 
 // -- Vista de asientos de una mesa --
+let currentSeatingMesaId = null;
+
 function openSeatingView(mesaId){
   const mesa = currentMesas.find(m => m.id === mesaId);
   if (!mesa || mesa.table_type !== 'asientos') return;
+  currentSeatingMesaId = mesaId;
+  document.getElementById('seatingAssignPicker').innerHTML = '';
+  renderSeatingRing();
+  document.getElementById('seatingViewModal').hidden = false;
+}
+
+function renderSeatingRing(){
+  const mesa = currentMesas.find(m => m.id === currentSeatingMesaId);
+  if (!mesa) return;
 
   const guests = currentGuests.filter(g => g.table_number === mesa.label);
   const seatCount = Math.max(mesa.seats, guests.length);
@@ -2541,14 +2555,53 @@ function openSeatingView(mesaId){
     const y = radius * Math.sin(angle);
     const guest = guests[i];
     html += `
-      <div class="seating-seat ${guest ? '' : 'empty'}" style="left:calc(50% + ${x}px - ${seatSize/2}px); top:calc(50% + ${y}px - ${seatSize/2}px); width:${seatSize}px; height:${seatSize}px;">
+      <div class="seating-seat ${guest ? '' : 'empty'}" data-action="${guest ? '' : 'pick-seat'}" style="left:calc(50% + ${x}px - ${seatSize/2}px); top:calc(50% + ${y}px - ${seatSize/2}px); width:${seatSize}px; height:${seatSize}px;">
         <span>${guest ? escapeHtml(guest.name) : 'Libre'}</span>
       </div>`;
   }
   ring.innerHTML = html;
   document.getElementById('seatingViewTitle').textContent = `${mesa.label} — ${guests.length}/${mesa.seats} sillas ocupadas`;
-  document.getElementById('seatingViewModal').hidden = false;
 }
+
+function renderAssignPicker(){
+  const unassigned = currentGuests.filter(g => !g.table_number);
+  const picker = document.getElementById('seatingAssignPicker');
+  if (!unassigned.length){
+    picker.innerHTML = '<p class="msg" style="margin-top:14px;">No quedan invitados sin mesa asignada.</p>';
+    return;
+  }
+  picker.innerHTML = `
+    <p style="font-size:0.85rem; color:var(--ink-soft); margin:16px 0 8px;">Elige quién se sienta aquí:</p>
+    <div class="mini-list">
+      ${unassigned.map(g => `<button type="button" class="mini-item" style="width:100%; text-align:left; cursor:pointer; border:1px solid var(--gold-pale);" data-guest-id="${g.id}">${escapeHtml(g.name)}${g.side ? ` <span class="side-badge ${g.side}">${SIDE_LABELS[g.side]}</span>` : ''}</button>`).join('')}
+    </div>
+    <div class="form-actions" style="margin-top:10px;">
+      <button type="button" class="btn secondary small" id="seatingAssignCancelBtn">Cancelar</button>
+    </div>`;
+}
+
+document.getElementById('seatingRing').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-action="pick-seat"]')) return;
+  renderAssignPicker();
+});
+
+document.getElementById('seatingAssignPicker').addEventListener('click', async (e) => {
+  if (e.target.id === 'seatingAssignCancelBtn'){
+    document.getElementById('seatingAssignPicker').innerHTML = '';
+    return;
+  }
+  const btn = e.target.closest('button[data-guest-id]');
+  if (!btn) return;
+  const mesa = currentMesas.find(m => m.id === currentSeatingMesaId);
+  if (!mesa) return;
+  btn.disabled = true;
+  const { error } = await supabase.from('evento_invitados_lienzo_blanco').update({ table_number: mesa.label }).eq('id', btn.dataset.guestId);
+  if (error){ alert('No se pudo asignar: ' + error.message); btn.disabled = false; return; }
+  currentGuests = currentGuests.map(g => g.id === btn.dataset.guestId ? { ...g, table_number: mesa.label } : g);
+  document.getElementById('seatingAssignPicker').innerHTML = '';
+  renderSeatingRing();
+  renderGuests();
+});
 
 document.getElementById('seatingViewCloseBtn').addEventListener('click', () => {
   document.getElementById('seatingViewModal').hidden = true;
