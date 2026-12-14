@@ -26,6 +26,8 @@
   --warn:#B3542A;
   --event:#8C4B5C;
   --event-pale:#E8D3D8;
+  --novio:#3F6B74;
+  --novia:#B5607E;
 }
 *{box-sizing:border-box;}
 body{margin:0; font-family:var(--sans); color:var(--ink); background:var(--paper); font-weight:300;}
@@ -218,6 +220,11 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
 .rsvp-badge.pendiente{color:var(--warn); border-color:var(--warn);}
 .rsvp-badge.no_asiste{color:var(--ink-soft); border-color:var(--ink-soft); text-decoration:line-through;}
 
+.side-badge{display:inline-block; font-size:0.68rem; letter-spacing:0.03em; text-transform:uppercase; padding:2px 8px; border-radius:20px; border:1px solid var(--gold-pale);}
+.side-badge.novio{color:var(--novio); border-color:var(--novio);}
+.side-badge.novia{color:var(--novia); border-color:var(--novia);}
+.side-badge.ambos{color:var(--gold-deep); border-color:var(--gold-deep);}
+
 .import-box{background:var(--paper-deep); border:1px solid var(--gold-pale); border-radius:6px; padding:16px 18px;}
 
 /* ---------- Mesas (plano del salón) ---------- */
@@ -231,6 +238,29 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
 .mesa-table.round{border-radius:50%;}
 .mesa-table.square{border-radius:6px;}
 .mesa-table.rectangle{border-radius:6px;}
+.mesa-table.side-novio{border-color:var(--novio);}
+.mesa-table.side-novia{border-color:var(--novia);}
+.mesa-table.side-ambos{border-color:var(--gold-deep);}
+.mesa-table.service{border-style:dashed; border-color:var(--ink-soft);}
+.mesa-table .mesa-icon{font-size:1.3rem; line-height:1;}
+#mesaCanvas{position:relative;}
+.salon-draw-point{position:absolute; width:8px; height:8px; margin-left:-4px; margin-top:-4px; background:var(--gold-deep); border-radius:50%; pointer-events:none;}
+
+/* ---------- Vista de asientos de una mesa ---------- */
+.seating-ring{position:relative; width:340px; height:340px; margin:0 auto;}
+.seating-table-center{
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:110px; height:110px; display:flex; align-items:center; justify-content:center; text-align:center;
+  background:var(--paper-deep); border:2px solid var(--gold-deep); font-size:0.85rem; font-weight:500; padding:6px;
+}
+.seating-table-center.round{border-radius:50%;}
+.seating-table-center.square, .seating-table-center.rectangle{border-radius:8px;}
+.seating-seat{
+  position:absolute; display:flex; align-items:center; justify-content:center; text-align:center;
+  background:var(--paper); border:1px solid var(--gold-deep); border-radius:50%; font-size:0.68rem; padding:4px;
+  line-height:1.15; overflow:hidden;
+}
+.seating-seat.empty{border-style:dashed; border-color:var(--ink-soft); color:var(--ink-soft); font-style:italic;}
 .mesa-table .mesa-label{font-weight:500;}
 .mesa-table .mesa-seats{font-size:0.68rem; color:var(--ink-soft);}
 .mesa-table .mesa-delete{position:absolute; top:-9px; right:-9px; width:18px; height:18px; border-radius:50%; background:var(--warn); color:var(--paper); border:none; font-size:0.7rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;}
@@ -756,8 +786,14 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
           <p style="font-size:0.85rem; color:var(--ink-soft); margin:0 0 12px;">Sube el PDF, Word o Excel que te manden los novios con la lista de invitados. Después podrás revisar y corregir los nombres antes de añadirlos.</p>
           <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
             <input type="file" id="guest-import-file" class="file-input" style="width:auto; flex:1; min-width:200px;" accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt">
+            <select id="guest-import-side" style="width:auto; padding:9px 10px; border:1px solid var(--gold-pale); border-radius:4px; background:var(--paper); font-family:var(--sans); font-size:0.9rem; color:var(--ink);">
+              <option value="novio">De parte del novio</option>
+              <option value="novia">De parte de la novia</option>
+              <option value="ambos">De parte de ambos</option>
+            </select>
             <button type="button" class="btn secondary small" id="guestImportParseBtn">Analizar archivo</button>
           </div>
+          <p style="font-size:0.8rem; color:var(--ink-soft); margin:6px 0 0;">Esta lista es de una sola parte — si tienes invitados de ambos, impórtalos por separado o indícalo con "De parte de ambos".</p>
           <p class="msg" id="guestImportMsg"></p>
           <div id="guestImportReview" hidden style="margin-top:14px;">
             <label for="guestImportTextarea" style="display:block; font-size:0.72rem; letter-spacing:0.03em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px;">Revisa la lista (un nombre por línea) y corrige lo que haga falta</label>
@@ -774,6 +810,15 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
           <div class="field">
             <label for="guest-name">Nombre</label>
             <input type="text" id="guest-name" required>
+          </div>
+          <div class="field">
+            <label for="guest-side">De parte de</label>
+            <select id="guest-side">
+              <option value="">Sin especificar</option>
+              <option value="novio">Novio</option>
+              <option value="novia">Novia</option>
+              <option value="ambos">Ambos</option>
+            </select>
           </div>
           <div class="field">
             <label for="guest-rsvp">Asistencia</label>
@@ -797,6 +842,14 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
             <button type="submit" class="btn small" id="guestSubmitBtn">Añadir invitado</button>
           </div>
         </form>
+        <div class="toolbar" style="margin-top:18px;">
+          <select id="guestSideFilter">
+            <option value="todos">Todos</option>
+            <option value="novio">Parte del novio</option>
+            <option value="novia">Parte de la novia</option>
+            <option value="ambos">Ambos</option>
+          </select>
+        </div>
         <div id="guestListArea" class="mini-list"></div>
       </div>
 
@@ -813,6 +866,15 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
         </div>
         <form id="mesaForm" class="mini-form">
           <div class="field">
+            <label for="mesa-type">Tipo de mesa</label>
+            <select id="mesa-type">
+              <option value="asientos">Asientos (invitados)</option>
+              <option value="catering">Catering</option>
+              <option value="dulces">Mesa de dulces</option>
+              <option value="decoracion">Decoración</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="mesa-shape">Forma</label>
             <select id="mesa-shape">
               <option value="round">Redonda</option>
@@ -820,20 +882,71 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
               <option value="rectangle">Rectangular</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field" id="mesa-seats-field">
             <label for="mesa-seats">Nº de sillas</label>
-            <input type="number" id="mesa-seats" min="1" value="8" required>
+            <input type="number" id="mesa-seats" min="1" value="8">
           </div>
           <div class="field">
             <label for="mesa-label">Nombre / número</label>
             <input type="text" id="mesa-label" placeholder="Mesa 1">
           </div>
+          <div class="field" id="mesa-side-field">
+            <label for="mesa-side">De parte de</label>
+            <select id="mesa-side">
+              <option value="ambos">Ambos / mixta</option>
+              <option value="novio">Novio</option>
+              <option value="novia">Novia</option>
+            </select>
+          </div>
           <div class="field" style="align-self:center;">
             <button type="submit" class="btn small" id="mesaSubmitBtn">Añadir mesa</button>
           </div>
         </form>
-        <p style="font-size:0.85rem; color:var(--ink-soft); margin:0 0 12px;">Arrastra cada mesa para colocarla donde quieras dentro del salón.</p>
-        <div class="mesa-canvas" id="mesaCanvas"></div>
+        <p style="font-size:0.85rem; color:var(--ink-soft); margin:0 0 12px;">Arrastra cada mesa para colocarla donde quieras dentro del salón. En las mesas de asientos, el color del borde indica de parte de quién es; las mesas de catering, dulces y decoración llevan su propio icono.</p>
+        <div style="display:flex; flex-wrap:wrap; gap:18px; font-size:0.8rem; color:var(--ink-soft); margin-bottom:14px;">
+          <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--novio); margin-right:5px;"></span>Novio</span>
+          <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--novia); margin-right:5px;"></span>Novia</span>
+          <span><span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--gold-deep); margin-right:5px;"></span>Ambos / mixta</span>
+          <span>🍽️ Catering</span>
+          <span>🍰 Dulces</span>
+          <span>💐 Decoración</span>
+        </div>
+
+        <div class="import-box" style="margin-bottom:18px;">
+          <h3 style="font-size:0.95rem; margin-bottom:8px;">Medidas y tipo de espacio</h3>
+          <form id="salonForm" class="mini-form" style="margin-bottom:0;">
+            <div class="field">
+              <label for="salon-ancho">Ancho del salón (m)</label>
+              <input type="number" id="salon-ancho" min="0" step="0.1">
+            </div>
+            <div class="field">
+              <label for="salon-largo">Largo del salón (m)</label>
+              <input type="number" id="salon-largo" min="0" step="0.1">
+            </div>
+            <div class="field">
+              <label for="salon-exterior">Espacio</label>
+              <select id="salon-exterior">
+                <option value="false">Interior</option>
+                <option value="true">Exterior</option>
+              </select>
+            </div>
+            <div class="field" style="align-self:center;">
+              <button type="submit" class="btn secondary small" id="salonSubmitBtn">Guardar</button>
+              <span class="msg" id="salonFormMsg" style="margin:0 0 0 10px; display:inline;"></span>
+            </div>
+          </form>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px;">
+          <button type="button" class="btn secondary small" id="salonDrawBtn">Dibujar forma del salón</button>
+          <button type="button" class="btn secondary small" id="salonDrawFinishBtn" hidden>Terminar dibujo</button>
+          <button type="button" class="btn secondary small" id="salonDrawClearBtn">Borrar forma dibujada</button>
+          <span style="font-size:0.8rem; color:var(--ink-soft);" id="salonDrawHint"></span>
+        </div>
+        <div class="mesa-canvas" id="mesaCanvas">
+          <svg id="salonShapeSvg" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></svg>
+          <div id="mesaTablesLayer" style="position:absolute; inset:0;"></div>
+        </div>
       </div>
 
       <div class="subtab-panel" id="subtab-docs">
@@ -849,6 +962,20 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
         <p class="msg" id="docFormMsg"></p>
         <div id="docListArea" class="mini-list"></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="seatingViewModal" hidden>
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-head">
+      <div>
+        <h2 id="seatingViewTitle">Mesa</h2>
+      </div>
+      <button type="button" class="modal-close" id="seatingViewCloseBtn" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="seating-ring" id="seatingRing"></div>
     </div>
   </div>
 </div>
@@ -1857,6 +1984,7 @@ function openEventDetail(ev){
   loadDocs();
   loadMesas();
   renderMesaQr();
+  loadSalonSettings(ev);
 }
 
 function closeEventDetail(){
@@ -2083,6 +2211,7 @@ document.getElementById('taskListArea').addEventListener('click', async (e) => {
 
 // -- Invitados y mesas --
 const RSVP_LABELS = { confirmado: 'Confirmado', pendiente: 'Pendiente', no_asiste: 'No asiste' };
+const SIDE_LABELS = { novio: 'Novio', novia: 'Novia', ambos: 'Ambos' };
 
 async function loadGuests(){
   document.getElementById('guestListArea').innerHTML = '<div class="loading">Cargando…</div>';
@@ -2093,16 +2222,20 @@ async function loadGuests(){
 
 function renderGuests(){
   const el = document.getElementById('guestListArea');
-  if (!currentGuests.length){ el.innerHTML = '<p class="msg" style="margin:0;">Todavía no hay invitados.</p>'; return; }
-  el.innerHTML = currentGuests.map(g => `
+  const filter = document.getElementById('guestSideFilter').value;
+  const rows = filter === 'todos' ? currentGuests : currentGuests.filter(g => g.side === filter);
+  if (!rows.length){ el.innerHTML = '<p class="msg" style="margin:0;">Todavía no hay invitados que mostrar.</p>'; return; }
+  el.innerHTML = rows.map(g => `
     <div class="mini-item" data-id="${g.id}">
       <div class="mini-main">
-        <div>${escapeHtml(g.name)} <span class="rsvp-badge ${g.rsvp_status}">${RSVP_LABELS[g.rsvp_status] || g.rsvp_status}</span></div>
+        <div>${escapeHtml(g.name)} <span class="rsvp-badge ${g.rsvp_status}">${RSVP_LABELS[g.rsvp_status] || g.rsvp_status}</span>${g.side ? ` <span class="side-badge ${g.side}">${SIDE_LABELS[g.side]}</span>` : ''}</div>
         <div class="mini-meta">${g.table_number ? `Mesa: ${escapeHtml(g.table_number)}` : 'Sin mesa asignada'}${g.dietary_restrictions ? ` · ${escapeHtml(g.dietary_restrictions)}` : ''}</div>
       </div>
       <button class="btn danger small" data-action="delete">Eliminar</button>
     </div>`).join('');
 }
+
+document.getElementById('guestSideFilter').addEventListener('change', renderGuests);
 
 document.getElementById('guestForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -2111,6 +2244,7 @@ document.getElementById('guestForm').addEventListener('submit', async (e) => {
   const payload = {
     evento_id: currentEventId,
     name: document.getElementById('guest-name').value.trim(),
+    side: document.getElementById('guest-side').value || null,
     rsvp_status: document.getElementById('guest-rsvp').value,
     dietary_restrictions: document.getElementById('guest-diet').value.trim() || null,
     table_number: document.getElementById('guest-table').value.trim() || null,
@@ -2238,7 +2372,8 @@ document.getElementById('guestImportConfirmBtn').addEventListener('click', async
   const btn = document.getElementById('guestImportConfirmBtn');
   btn.disabled = true;
   msg.textContent = 'Importando…';
-  const rows = names.map(name => ({ evento_id: currentEventId, name, rsvp_status: 'pendiente' }));
+  const side = document.getElementById('guest-import-side').value;
+  const rows = names.map(name => ({ evento_id: currentEventId, name, side, rsvp_status: 'pendiente' }));
   const { error } = await supabase.from('evento_invitados_lienzo_blanco').insert(rows);
   btn.disabled = false;
   if (error){
@@ -2258,18 +2393,28 @@ document.getElementById('guestImportConfirmBtn').addEventListener('click', async
 const MESA_SHAPE_LABELS = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' };
 let currentMesas = [];
 
+const MESA_TYPE_ICONS = { catering: '🍽️', dulces: '🍰', decoracion: '💐' };
+const MESA_TYPE_LABELS = { asientos: 'Asientos', catering: 'Catering', dulces: 'Mesa de dulces', decoracion: 'Decoración' };
+
 function mesaSize(mesa){
-  const base = 60 + Math.min(mesa.seats, 16) * 6;
+  const base = mesa.table_type === 'asientos' ? 60 + Math.min(mesa.seats, 16) * 6 : 80;
   if (mesa.shape === 'rectangle') return { w: base * 1.6, h: base * 0.8 };
   return { w: base, h: base };
 }
 
+document.getElementById('mesa-type').addEventListener('change', () => {
+  const isSeating = document.getElementById('mesa-type').value === 'asientos';
+  document.getElementById('mesa-seats-field').hidden = !isSeating;
+  document.getElementById('mesa-side-field').hidden = !isSeating;
+});
+
 function populateGuestTableSelect(){
   const select = document.getElementById('guest-table');
   const current = select.value;
+  const seatingMesas = currentMesas.filter(m => m.table_type === 'asientos');
   select.innerHTML = '<option value="">Sin asignar</option>' +
-    currentMesas.map(m => `<option value="${escapeHtml(m.label)}">${escapeHtml(m.label)}</option>`).join('');
-  if (currentMesas.some(m => m.label === current)) select.value = current;
+    seatingMesas.map(m => `<option value="${escapeHtml(m.label)}">${escapeHtml(m.label)}</option>`).join('');
+  if (seatingMesas.some(m => m.label === current)) select.value = current;
 }
 
 async function loadMesas(){
@@ -2280,14 +2425,17 @@ async function loadMesas(){
 }
 
 function renderMesas(){
-  const canvas = document.getElementById('mesaCanvas');
-  canvas.innerHTML = currentMesas.map(m => {
+  const layer = document.getElementById('mesaTablesLayer');
+  layer.innerHTML = currentMesas.map(m => {
     const { w, h } = mesaSize(m);
+    const isSeating = m.table_type === 'asientos';
+    const cls = ['mesa-table', m.shape, isSeating ? `side-${m.side || 'ambos'}` : 'service'];
     return `
-    <div class="mesa-table ${m.shape}" data-id="${m.id}" style="left:${m.pos_x}%; top:${m.pos_y}%; width:${w}px; height:${h}px;">
+    <div class="${cls.join(' ')}" data-id="${m.id}" style="left:${m.pos_x}%; top:${m.pos_y}%; width:${w}px; height:${h}px; pointer-events:auto;">
       <button type="button" class="mesa-delete" data-action="delete-mesa" title="Eliminar mesa">&times;</button>
+      ${isSeating ? '' : `<span class="mesa-icon">${MESA_TYPE_ICONS[m.table_type] || ''}</span>`}
       <span class="mesa-label">${escapeHtml(m.label)}</span>
-      <span class="mesa-seats">${m.seats} sillas</span>
+      ${isSeating ? `<span class="mesa-seats">${m.seats} sillas</span>` : `<span class="mesa-seats">${MESA_TYPE_LABELS[m.table_type]}</span>`}
     </div>`;
   }).join('');
   wireMesaDrag();
@@ -2297,13 +2445,18 @@ document.getElementById('mesaForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('mesaSubmitBtn');
   btn.disabled = true;
+  const table_type = document.getElementById('mesa-type').value;
+  const isSeating = table_type === 'asientos';
   const shape = document.getElementById('mesa-shape').value;
   const seats = Number(document.getElementById('mesa-seats').value) || 8;
+  const side = document.getElementById('mesa-side').value;
   const label = document.getElementById('mesa-label').value.trim() || `Mesa ${currentMesas.length + 1}`;
   const offset = (currentMesas.length % 6);
   const payload = {
     evento_id: currentEventId,
-    shape, seats, label,
+    table_type, shape, label,
+    seats: isSeating ? seats : 0,
+    side: isSeating ? side : 'ambos',
     pos_x: 8 + offset * 14,
     pos_y: 10 + Math.floor(currentMesas.length / 6) * 28,
   };
@@ -2330,6 +2483,7 @@ function wireMesaDrag(){
   canvas.querySelectorAll('.mesa-table').forEach(el => {
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
+      if (salonDrawMode) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
       const canvasRect = canvas.getBoundingClientRect();
@@ -2337,10 +2491,12 @@ function wireMesaDrag(){
       const startTop = el.offsetTop;
       const startX = e.clientX;
       const startY = e.clientY;
+      let moved = 0;
 
       function onMove(ev){
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
+        moved = Math.max(moved, Math.abs(dx), Math.abs(dy));
         let newLeft = startLeft + dx;
         let newTop = startTop + dy;
         newLeft = Math.max(0, Math.min(newLeft, canvasRect.width - el.offsetWidth));
@@ -2351,9 +2507,13 @@ function wireMesaDrag(){
       async function onUp(ev){
         el.removeEventListener('pointermove', onMove);
         el.removeEventListener('pointerup', onUp);
+        const id = el.dataset.id;
+        if (moved < 4){
+          openSeatingView(id);
+          return;
+        }
         const pos_x = parseFloat(el.style.left);
         const pos_y = parseFloat(el.style.top);
-        const id = el.dataset.id;
         currentMesas = currentMesas.map(m => m.id === id ? { ...m, pos_x, pos_y } : m);
         await supabase.from('evento_mesas_lienzo_blanco').update({ pos_x, pos_y }).eq('id', id);
       }
@@ -2362,6 +2522,133 @@ function wireMesaDrag(){
     });
   });
 }
+
+// -- Vista de asientos de una mesa --
+function openSeatingView(mesaId){
+  const mesa = currentMesas.find(m => m.id === mesaId);
+  if (!mesa || mesa.table_type !== 'asientos') return;
+
+  const guests = currentGuests.filter(g => g.table_number === mesa.label);
+  const seatCount = Math.max(mesa.seats, guests.length);
+  const ring = document.getElementById('seatingRing');
+  const radius = 130;
+  const seatSize = 64;
+
+  let html = `<div class="seating-table-center ${mesa.shape}">${escapeHtml(mesa.label)}</div>`;
+  for (let i = 0; i < seatCount; i++){
+    const angle = (i / seatCount) * 2 * Math.PI - Math.PI / 2;
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle);
+    const guest = guests[i];
+    html += `
+      <div class="seating-seat ${guest ? '' : 'empty'}" style="left:calc(50% + ${x}px - ${seatSize/2}px); top:calc(50% + ${y}px - ${seatSize/2}px); width:${seatSize}px; height:${seatSize}px;">
+        <span>${guest ? escapeHtml(guest.name) : 'Libre'}</span>
+      </div>`;
+  }
+  ring.innerHTML = html;
+  document.getElementById('seatingViewTitle').textContent = `${mesa.label} — ${guests.length}/${mesa.seats} sillas ocupadas`;
+  document.getElementById('seatingViewModal').hidden = false;
+}
+
+document.getElementById('seatingViewCloseBtn').addEventListener('click', () => {
+  document.getElementById('seatingViewModal').hidden = true;
+});
+document.getElementById('seatingViewModal').addEventListener('click', (e) => {
+  if (e.target.id === 'seatingViewModal') document.getElementById('seatingViewModal').hidden = true;
+});
+
+// -- Medidas y forma del salón --
+function loadSalonSettings(ev){
+  document.getElementById('salon-ancho').value = ev.salon_ancho_m ?? '';
+  document.getElementById('salon-largo').value = ev.salon_largo_m ?? '';
+  document.getElementById('salon-exterior').value = ev.salon_exterior ? 'true' : 'false';
+  salonShapePoints = Array.isArray(ev.salon_shape) ? ev.salon_shape : [];
+  renderSalonShape();
+}
+
+document.getElementById('salonForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('salonFormMsg');
+  msg.textContent = ''; msg.className = 'msg';
+  const btn = document.getElementById('salonSubmitBtn');
+  btn.disabled = true;
+  const payload = {
+    salon_ancho_m: document.getElementById('salon-ancho').value ? Number(document.getElementById('salon-ancho').value) : null,
+    salon_largo_m: document.getElementById('salon-largo').value ? Number(document.getElementById('salon-largo').value) : null,
+    salon_exterior: document.getElementById('salon-exterior').value === 'true',
+  };
+  const { error } = await supabase.from('eventos_lienzo_blanco').update(payload).eq('id', currentEventId);
+  btn.disabled = false;
+  if (error){ msg.textContent = 'No se pudo guardar: ' + error.message; msg.className = 'msg err'; return; }
+  const ev = allEvents.find(x => x.id === currentEventId);
+  if (ev) Object.assign(ev, payload);
+  msg.textContent = 'Guardado.';
+  msg.className = 'msg ok';
+});
+
+// -- Dibujar la forma real del salón --
+let salonDrawMode = false;
+let salonShapePoints = [];
+
+function renderSalonShape(){
+  const svg = document.getElementById('salonShapeSvg');
+  const pointsAttr = salonShapePoints.map(p => `${p.x},${p.y}`).join(' ');
+  const dots = salonShapePoints.map(p => `<circle cx="${p.x}" cy="${p.y}" r="0.8" fill="var(--gold-deep)" />`).join('');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.innerHTML = salonShapePoints.length >= 2
+    ? `<polygon points="${pointsAttr}" fill="rgba(169,131,74,0.12)" stroke="var(--gold-deep)" stroke-width="0.4" vector-effect="non-scaling-stroke" />${dots}`
+    : dots;
+}
+
+document.getElementById('salonDrawBtn').addEventListener('click', () => {
+  salonDrawMode = true;
+  salonShapePoints = [];
+  renderSalonShape();
+  document.getElementById('salonDrawBtn').hidden = true;
+  document.getElementById('salonDrawFinishBtn').hidden = false;
+  document.getElementById('salonDrawHint').textContent = 'Pincha dentro del salón para marcar cada esquina. Cuando termines, pulsa "Terminar dibujo".';
+});
+
+document.getElementById('mesaCanvas').addEventListener('click', (e) => {
+  if (!salonDrawMode) return;
+  if (e.target.closest('.mesa-table')) return;
+  const canvas = document.getElementById('mesaCanvas');
+  const rect = canvas.getBoundingClientRect();
+  const x = ((e.clientX - rect.left) / rect.width) * 100;
+  const y = ((e.clientY - rect.top) / rect.height) * 100;
+  salonShapePoints.push({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  renderSalonShape();
+});
+
+document.getElementById('salonDrawFinishBtn').addEventListener('click', async () => {
+  salonDrawMode = false;
+  document.getElementById('salonDrawBtn').hidden = false;
+  document.getElementById('salonDrawFinishBtn').hidden = true;
+  document.getElementById('salonDrawHint').textContent = '';
+  if (salonShapePoints.length < 3){
+    salonShapePoints = [];
+    renderSalonShape();
+    return;
+  }
+  const { error } = await supabase.from('eventos_lienzo_blanco').update({ salon_shape: salonShapePoints }).eq('id', currentEventId);
+  if (error){ alert('No se pudo guardar la forma del salón: ' + error.message); return; }
+  const ev = allEvents.find(x => x.id === currentEventId);
+  if (ev) ev.salon_shape = salonShapePoints;
+});
+
+document.getElementById('salonDrawClearBtn').addEventListener('click', async () => {
+  salonDrawMode = false;
+  salonShapePoints = [];
+  renderSalonShape();
+  document.getElementById('salonDrawBtn').hidden = false;
+  document.getElementById('salonDrawFinishBtn').hidden = true;
+  document.getElementById('salonDrawHint').textContent = '';
+  const { error } = await supabase.from('eventos_lienzo_blanco').update({ salon_shape: null }).eq('id', currentEventId);
+  if (error){ alert('No se pudo borrar: ' + error.message); return; }
+  const ev = allEvents.find(x => x.id === currentEventId);
+  if (ev) ev.salon_shape = null;
+});
 
 // -- QR para buscar mesa --
 function mesaPublicUrl(){
