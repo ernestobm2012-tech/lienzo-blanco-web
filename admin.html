@@ -217,6 +217,28 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
 .rsvp-badge.confirmado{color:var(--ok); border-color:var(--ok);}
 .rsvp-badge.pendiente{color:var(--warn); border-color:var(--warn);}
 .rsvp-badge.no_asiste{color:var(--ink-soft); border-color:var(--ink-soft); text-decoration:line-through;}
+
+.import-box{background:var(--paper-deep); border:1px solid var(--gold-pale); border-radius:6px; padding:16px 18px;}
+
+/* ---------- Mesas (plano del salón) ---------- */
+.mesa-canvas{position:relative; width:100%; height:480px; background:var(--paper-deep); border:1px dashed var(--gold-pale); border-radius:6px; overflow:hidden;}
+.mesa-table{
+  position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--paper); border:2px solid var(--gold-deep); color:var(--ink); font-size:0.8rem;
+  cursor:grab; user-select:none; padding:4px; text-align:center; line-height:1.2; touch-action:none;
+}
+.mesa-table:active{cursor:grabbing;}
+.mesa-table.round{border-radius:50%;}
+.mesa-table.square{border-radius:6px;}
+.mesa-table.rectangle{border-radius:6px;}
+.mesa-table .mesa-label{font-weight:500;}
+.mesa-table .mesa-seats{font-size:0.68rem; color:var(--ink-soft);}
+.mesa-table .mesa-delete{position:absolute; top:-9px; right:-9px; width:18px; height:18px; border-radius:50%; background:var(--warn); color:var(--paper); border:none; font-size:0.7rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+
+.qr-box{display:flex; flex-wrap:wrap; gap:18px; align-items:center; background:var(--paper-deep); border:1px solid var(--gold-pale); border-radius:6px; padding:16px 18px; margin-bottom:20px;}
+.qr-box canvas{background:#fff; border-radius:4px;}
+.qr-box .qr-info{flex:1; min-width:220px; font-size:0.85rem; color:var(--ink-soft);}
+.qr-box .qr-info a{word-break:break-all;}
 </style>
 </head>
 <body>
@@ -639,7 +661,8 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
       <div class="subtabs">
         <button class="subtab-btn active" data-subtab="budget">Presupuesto y pagos</button>
         <button class="subtab-btn" data-subtab="tasks">Tareas</button>
-        <button class="subtab-btn" data-subtab="guests">Invitados y mesas</button>
+        <button class="subtab-btn" data-subtab="guests">Invitados</button>
+        <button class="subtab-btn" data-subtab="mesas">Mesas</button>
         <button class="subtab-btn" data-subtab="docs">Documentos</button>
       </div>
 
@@ -728,6 +751,25 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
       </div>
 
       <div class="subtab-panel" id="subtab-guests">
+        <div class="import-box">
+          <h3 style="font-size:0.95rem; margin-bottom:8px;">Importar lista de invitados desde archivo</h3>
+          <p style="font-size:0.85rem; color:var(--ink-soft); margin:0 0 12px;">Sube el PDF, Word o Excel que te manden los novios con la lista de invitados. Después podrás revisar y corregir los nombres antes de añadirlos.</p>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+            <input type="file" id="guest-import-file" class="file-input" style="width:auto; flex:1; min-width:200px;" accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt">
+            <button type="button" class="btn secondary small" id="guestImportParseBtn">Analizar archivo</button>
+          </div>
+          <p class="msg" id="guestImportMsg"></p>
+          <div id="guestImportReview" hidden style="margin-top:14px;">
+            <label for="guestImportTextarea" style="display:block; font-size:0.72rem; letter-spacing:0.03em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px;">Revisa la lista (un nombre por línea) y corrige lo que haga falta</label>
+            <textarea id="guestImportTextarea" rows="8" style="width:100%; padding:10px 12px; border:1px solid var(--gold-pale); border-radius:4px; background:var(--paper); font-family:var(--sans); font-size:0.9rem; color:var(--ink); resize:vertical;"></textarea>
+            <div class="form-actions" style="margin-top:12px;">
+              <button type="button" class="btn small" id="guestImportConfirmBtn">Añadir estos invitados</button>
+              <button type="button" class="btn secondary small" id="guestImportCancelBtn">Cancelar</button>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="font-size:1rem; margin:24px 0 10px;">Añadir invitado manualmente</h3>
         <form id="guestForm" class="mini-form">
           <div class="field">
             <label for="guest-name">Nombre</label>
@@ -747,13 +789,51 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
           </div>
           <div class="field">
             <label for="guest-table">Mesa</label>
-            <input type="text" id="guest-table" placeholder="Mesa 4">
+            <select id="guest-table">
+              <option value="">Sin asignar</option>
+            </select>
           </div>
           <div class="field" style="align-self:center;">
             <button type="submit" class="btn small" id="guestSubmitBtn">Añadir invitado</button>
           </div>
         </form>
         <div id="guestListArea" class="mini-list"></div>
+      </div>
+
+      <div class="subtab-panel" id="subtab-mesas">
+        <div class="qr-box">
+          <canvas id="mesaQrCanvas" width="140" height="140"></canvas>
+          <div class="qr-info">
+            <p style="margin:0 0 6px;">Pon este QR a la entrada del salón. Cada invitado lo escanea, escribe su nombre y ve en qué mesa está.</p>
+            <a id="mesaQrLink" href="#" target="_blank" rel="noopener"></a>
+            <div class="form-actions" style="margin-top:10px;">
+              <button type="button" class="btn secondary small" id="mesaQrDownloadBtn">Descargar QR</button>
+            </div>
+          </div>
+        </div>
+        <form id="mesaForm" class="mini-form">
+          <div class="field">
+            <label for="mesa-shape">Forma</label>
+            <select id="mesa-shape">
+              <option value="round">Redonda</option>
+              <option value="square">Cuadrada</option>
+              <option value="rectangle">Rectangular</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mesa-seats">Nº de sillas</label>
+            <input type="number" id="mesa-seats" min="1" value="8" required>
+          </div>
+          <div class="field">
+            <label for="mesa-label">Nombre / número</label>
+            <input type="text" id="mesa-label" placeholder="Mesa 1">
+          </div>
+          <div class="field" style="align-self:center;">
+            <button type="submit" class="btn small" id="mesaSubmitBtn">Añadir mesa</button>
+          </div>
+        </form>
+        <p style="font-size:0.85rem; color:var(--ink-soft); margin:0 0 12px;">Arrastra cada mesa para colocarla donde quieras dentro del salón.</p>
+        <div class="mesa-canvas" id="mesaCanvas"></div>
       </div>
 
       <div class="subtab-panel" id="subtab-docs">
@@ -773,6 +853,8 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.7.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -1773,6 +1855,8 @@ function openEventDetail(ev){
   loadTasks();
   loadGuests();
   loadDocs();
+  loadMesas();
+  renderMesaQr();
 }
 
 function closeEventDetail(){
@@ -2047,6 +2131,269 @@ document.getElementById('guestListArea').addEventListener('click', async (e) => 
   const { error } = await supabase.from('evento_invitados_lienzo_blanco').delete().eq('id', id);
   if (error){ alert('No se pudo eliminar: ' + error.message); btn.disabled = false; return; }
   await loadGuests();
+});
+
+// -- Importar invitados desde archivo --
+const HEADER_WORDS = ['nombre', 'nombres', 'invitado', 'invitados', 'guest', 'guests', 'name', 'apellidos', 'nombre y apellidos', 'asistente'];
+
+let pdfjsLibPromise = null;
+function getPdfjsLib(){
+  if (!pdfjsLibPromise){
+    pdfjsLibPromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/legacy/build/pdf.min.mjs').then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/legacy/build/pdf.worker.min.mjs';
+      return lib;
+    });
+  }
+  return pdfjsLibPromise;
+}
+
+function linesFromRawText(text){
+  return text.split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l.length > 1 && /[a-zA-ZÀ-ÿ]/.test(l))
+    .filter(l => !HEADER_WORDS.includes(l.toLowerCase()));
+}
+
+async function extractNamesFromFile(file){
+  const ext = file.name.split('.').pop().toLowerCase();
+
+  if (ext === 'pdf'){
+    const pdfjsLib = await getPdfjsLib();
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(it => it.str).join('\n') + '\n';
+    }
+    return linesFromRawText(text);
+  }
+
+  if (ext === 'docx' || ext === 'doc'){
+    if (!window.mammoth) throw new Error('No se pudo cargar el lector de Word.');
+    const buf = await file.arrayBuffer();
+    const result = await window.mammoth.extractRawText({ arrayBuffer: buf });
+    return linesFromRawText(result.value);
+  }
+
+  if (ext === 'xlsx' || ext === 'xls' || ext === 'csv'){
+    if (!window.XLSX) throw new Error('No se pudo cargar el lector de Excel.');
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: 'array' });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    return rows
+      .map(row => (row[0] ?? '').toString().trim())
+      .filter(v => v.length > 1 && /[a-zA-ZÀ-ÿ]/.test(v))
+      .filter(v => !HEADER_WORDS.includes(v.toLowerCase()));
+  }
+
+  // .txt u otro texto plano
+  const text = await file.text();
+  return linesFromRawText(text);
+}
+
+document.getElementById('guestImportParseBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('guestImportMsg');
+  msg.textContent = ''; msg.className = 'msg';
+  const file = document.getElementById('guest-import-file').files[0];
+  if (!file){ msg.textContent = 'Selecciona primero un archivo.'; msg.className = 'msg err'; return; }
+
+  const btn = document.getElementById('guestImportParseBtn');
+  btn.disabled = true;
+  msg.textContent = 'Analizando archivo…';
+  try {
+    const names = await extractNamesFromFile(file);
+    if (!names.length){
+      msg.textContent = 'No se ha encontrado ningún nombre en el archivo. Prueba a revisarlo o pega la lista a mano abajo.';
+      msg.className = 'msg err';
+      document.getElementById('guestImportTextarea').value = '';
+    } else {
+      msg.textContent = `Se han encontrado ${names.length} posibles nombres. Revísalos antes de importar.`;
+      msg.className = 'msg ok';
+      document.getElementById('guestImportTextarea').value = names.join('\n');
+    }
+    document.getElementById('guestImportReview').hidden = false;
+  } catch (err){
+    msg.textContent = 'No se pudo leer el archivo: ' + err.message;
+    msg.className = 'msg err';
+  }
+  btn.disabled = false;
+});
+
+document.getElementById('guestImportCancelBtn').addEventListener('click', () => {
+  document.getElementById('guestImportReview').hidden = true;
+  document.getElementById('guestImportTextarea').value = '';
+  document.getElementById('guest-import-file').value = '';
+  document.getElementById('guestImportMsg').textContent = '';
+});
+
+document.getElementById('guestImportConfirmBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('guestImportMsg');
+  const names = document.getElementById('guestImportTextarea').value
+    .split('\n').map(n => n.trim()).filter(Boolean);
+  if (!names.length){ msg.textContent = 'La lista está vacía.'; msg.className = 'msg err'; return; }
+
+  const btn = document.getElementById('guestImportConfirmBtn');
+  btn.disabled = true;
+  msg.textContent = 'Importando…';
+  const rows = names.map(name => ({ evento_id: currentEventId, name, rsvp_status: 'pendiente' }));
+  const { error } = await supabase.from('evento_invitados_lienzo_blanco').insert(rows);
+  btn.disabled = false;
+  if (error){
+    msg.textContent = 'No se pudo importar: ' + error.message;
+    msg.className = 'msg err';
+    return;
+  }
+  msg.textContent = `${names.length} invitado${names.length === 1 ? '' : 's'} añadido${names.length === 1 ? '' : 's'} correctamente.`;
+  msg.className = 'msg ok';
+  document.getElementById('guestImportReview').hidden = true;
+  document.getElementById('guestImportTextarea').value = '';
+  document.getElementById('guest-import-file').value = '';
+  await loadGuests();
+});
+
+// -- Mesas (plano del salón) --
+const MESA_SHAPE_LABELS = { round: 'Redonda', square: 'Cuadrada', rectangle: 'Rectangular' };
+let currentMesas = [];
+
+function mesaSize(mesa){
+  const base = 60 + Math.min(mesa.seats, 16) * 6;
+  if (mesa.shape === 'rectangle') return { w: base * 1.6, h: base * 0.8 };
+  return { w: base, h: base };
+}
+
+function populateGuestTableSelect(){
+  const select = document.getElementById('guest-table');
+  const current = select.value;
+  select.innerHTML = '<option value="">Sin asignar</option>' +
+    currentMesas.map(m => `<option value="${escapeHtml(m.label)}">${escapeHtml(m.label)}</option>`).join('');
+  if (currentMesas.some(m => m.label === current)) select.value = current;
+}
+
+async function loadMesas(){
+  const { data, error } = await supabase.from('evento_mesas_lienzo_blanco').select('*').eq('evento_id', currentEventId).order('created_at', { ascending: true });
+  currentMesas = error ? [] : (data || []);
+  renderMesas();
+  populateGuestTableSelect();
+}
+
+function renderMesas(){
+  const canvas = document.getElementById('mesaCanvas');
+  canvas.innerHTML = currentMesas.map(m => {
+    const { w, h } = mesaSize(m);
+    return `
+    <div class="mesa-table ${m.shape}" data-id="${m.id}" style="left:${m.pos_x}%; top:${m.pos_y}%; width:${w}px; height:${h}px;">
+      <button type="button" class="mesa-delete" data-action="delete-mesa" title="Eliminar mesa">&times;</button>
+      <span class="mesa-label">${escapeHtml(m.label)}</span>
+      <span class="mesa-seats">${m.seats} sillas</span>
+    </div>`;
+  }).join('');
+  wireMesaDrag();
+}
+
+document.getElementById('mesaForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('mesaSubmitBtn');
+  btn.disabled = true;
+  const shape = document.getElementById('mesa-shape').value;
+  const seats = Number(document.getElementById('mesa-seats').value) || 8;
+  const label = document.getElementById('mesa-label').value.trim() || `Mesa ${currentMesas.length + 1}`;
+  const offset = (currentMesas.length % 6);
+  const payload = {
+    evento_id: currentEventId,
+    shape, seats, label,
+    pos_x: 8 + offset * 14,
+    pos_y: 10 + Math.floor(currentMesas.length / 6) * 28,
+  };
+  const { error } = await supabase.from('evento_mesas_lienzo_blanco').insert([payload]);
+  btn.disabled = false;
+  if (error){ alert('No se pudo guardar: ' + error.message); return; }
+  document.getElementById('mesaForm').reset();
+  document.getElementById('mesa-seats').value = 8;
+  await loadMesas();
+});
+
+document.getElementById('mesaCanvas').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-action="delete-mesa"]');
+  if (!btn) return;
+  const id = e.target.closest('.mesa-table').dataset.id;
+  if (!confirm('¿Eliminar esta mesa?')) return;
+  const { error } = await supabase.from('evento_mesas_lienzo_blanco').delete().eq('id', id);
+  if (error){ alert('No se pudo eliminar: ' + error.message); return; }
+  await loadMesas();
+});
+
+function wireMesaDrag(){
+  const canvas = document.getElementById('mesaCanvas');
+  canvas.querySelectorAll('.mesa-table').forEach(el => {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      const canvasRect = canvas.getBoundingClientRect();
+      const startLeft = el.offsetLeft;
+      const startTop = el.offsetTop;
+      const startX = e.clientX;
+      const startY = e.clientY;
+
+      function onMove(ev){
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        let newLeft = startLeft + dx;
+        let newTop = startTop + dy;
+        newLeft = Math.max(0, Math.min(newLeft, canvasRect.width - el.offsetWidth));
+        newTop = Math.max(0, Math.min(newTop, canvasRect.height - el.offsetHeight));
+        el.style.left = (newLeft / canvasRect.width * 100) + '%';
+        el.style.top = (newTop / canvasRect.height * 100) + '%';
+      }
+      async function onUp(ev){
+        el.removeEventListener('pointermove', onMove);
+        el.removeEventListener('pointerup', onUp);
+        const pos_x = parseFloat(el.style.left);
+        const pos_y = parseFloat(el.style.top);
+        const id = el.dataset.id;
+        currentMesas = currentMesas.map(m => m.id === id ? { ...m, pos_x, pos_y } : m);
+        await supabase.from('evento_mesas_lienzo_blanco').update({ pos_x, pos_y }).eq('id', id);
+      }
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+    });
+  });
+}
+
+// -- QR para buscar mesa --
+function mesaPublicUrl(){
+  return `${location.origin}${location.pathname.replace('admin.html', 'mesa.html')}?evento=${currentEventId}`;
+}
+
+let qrLibPromise = null;
+function getQrLib(){
+  if (!qrLibPromise){
+    qrLibPromise = import('https://esm.sh/qrcode@1.5.4').then(mod => mod.default || mod);
+  }
+  return qrLibPromise;
+}
+
+async function renderMesaQr(){
+  const url = mesaPublicUrl();
+  const link = document.getElementById('mesaQrLink');
+  link.href = url;
+  link.textContent = url;
+  const canvas = document.getElementById('mesaQrCanvas');
+  try {
+    const QR = await getQrLib();
+    await QR.toCanvas(canvas, url, { width: 140, margin: 1 });
+  } catch { /* si falla, se queda el enlace de texto, que sigue funcionando */ }
+}
+
+document.getElementById('mesaQrDownloadBtn').addEventListener('click', () => {
+  const canvas = document.getElementById('mesaQrCanvas');
+  const link = document.createElement('a');
+  link.download = 'qr-mesas.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
 });
 
 // -- Documentos y contratos --
