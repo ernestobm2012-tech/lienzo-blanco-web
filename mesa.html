@@ -24,6 +24,7 @@
 body{margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; font-family:var(--sans); color:var(--ink); background:var(--paper); font-weight:300;}
 h1,h2{font-family:var(--serif); font-weight:500; color:var(--ink); margin:0;}
 .card{background:var(--paper-deep); border:1px solid var(--gold-pale); border-radius:8px; padding:36px 30px; width:100%; max-width:420px; text-align:center;}
+.card.wide{max-width:480px;}
 .card h1{font-size:1.6rem; margin-bottom:8px;}
 .card p.lead{color:var(--ink-soft); font-size:0.92rem; margin:0 0 22px;}
 .field{margin-bottom:16px; text-align:left;}
@@ -40,6 +41,22 @@ h1,h2{font-family:var(--serif); font-weight:500; color:var(--ink); margin:0;}
 .result .table{font-family:var(--serif); font-size:1.8rem; color:var(--ink);}
 .result + .result{margin-top:10px;}
 .missing{color:var(--ink-soft); font-size:0.95rem;}
+
+.seating-ring{position:relative; width:300px; height:300px; margin:22px auto 4px;}
+.seating-table-center{
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:96px; height:96px; display:flex; align-items:center; justify-content:center; text-align:center;
+  background:var(--paper); border:2px solid var(--gold-deep); font-size:0.85rem; font-weight:500; padding:6px;
+}
+.seating-table-center.round{border-radius:50%;}
+.seating-table-center.square, .seating-table-center.rectangle{border-radius:8px;}
+.seating-seat{
+  position:absolute; display:flex; align-items:center; justify-content:center; text-align:center;
+  background:var(--paper-deep); border:1px solid var(--gold-deep); border-radius:50%; font-size:0.66rem; padding:4px;
+  line-height:1.15; overflow:hidden;
+}
+.seating-seat.empty{border-style:dashed; border-color:var(--ink-soft); color:var(--ink-soft); font-style:italic;}
+.seating-seat.me{border-width:2px; border-color:var(--warn); font-weight:500; background:var(--paper);}
 </style>
 </head>
 <body>
@@ -100,12 +117,42 @@ form.addEventListener('submit', async (e) => {
     resultsArea.innerHTML = '<p class="missing">No te encontramos con ese nombre. Prueba a escribirlo igual que en la invitación, o pregunta a Beatriz.</p>';
     return;
   }
-  resultsArea.innerHTML = data.map(r => `
+
+  document.querySelector('.card').classList.add('wide');
+  resultsArea.innerHTML = data.map((r, i) => `
     <div class="result">
       <div class="who">${escapeHtml(r.name)}</div>
       <div class="table">${escapeHtml(r.table_number)}</div>
+      <div class="seating-ring" id="ring-${i}"></div>
     </div>`).join('');
+
+  await Promise.all(data.map(async (r, i) => {
+    const { data: detalle, error: detErr } = await supabase.rpc('mesa_detalle', { p_evento_id: eventoId, p_table_number: r.table_number });
+    const ring = document.getElementById(`ring-${i}`);
+    if (detErr || !detalle || !detalle.length){ ring.remove(); return; }
+    renderSeatingRing(ring, detalle[0], r.name);
+  }));
 });
+
+function renderSeatingRing(container, mesa, highlightName){
+  const names = mesa.guest_names || [];
+  const seatCount = Math.max(mesa.seats, names.length);
+  const radius = 115;
+  const seatSize = 58;
+  let html = `<div class="seating-table-center ${mesa.shape}">Mesa</div>`;
+  for (let i = 0; i < seatCount; i++){
+    const angle = (i / seatCount) * 2 * Math.PI - Math.PI / 2;
+    const x = radius * Math.cos(angle);
+    const y = radius * Math.sin(angle);
+    const guestName = names[i];
+    const isMe = guestName && highlightName && guestName.toLowerCase() === highlightName.toLowerCase();
+    html += `
+      <div class="seating-seat ${guestName ? '' : 'empty'} ${isMe ? 'me' : ''}" style="left:calc(50% + ${x}px - ${seatSize/2}px); top:calc(50% + ${y}px - ${seatSize/2}px); width:${seatSize}px; height:${seatSize}px;">
+        <span>${guestName ? escapeHtml(guestName) : 'Libre'}</span>
+      </div>`;
+  }
+  container.innerHTML = html;
+}
 </script>
 </body>
 </html>
