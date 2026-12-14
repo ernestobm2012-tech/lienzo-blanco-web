@@ -265,7 +265,8 @@ main{max-width:1100px; margin:0 auto; padding:28px;}
 button.mini-item{font-family:var(--sans); color:var(--ink);}
 .mesa-table .mesa-label{font-weight:500;}
 .mesa-table .mesa-seats{font-size:0.68rem; color:var(--ink-soft);}
-.mesa-table .mesa-delete{position:absolute; top:-9px; right:-9px; width:18px; height:18px; border-radius:50%; background:var(--warn); color:var(--paper); border:none; font-size:0.7rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.mesa-table .mesa-delete{position:absolute; top:-9px; right:-9px; width:18px; height:18px; border-radius:50%; background:var(--warn); color:var(--paper); border:none; font-size:0.7rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2;}
+.mesa-table .mesa-rotate{position:absolute; top:-9px; left:-9px; width:18px; height:18px; border-radius:50%; background:var(--gold-deep); color:var(--paper); border:none; font-size:0.75rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; z-index:2;}
 
 .qr-box{display:flex; flex-wrap:wrap; gap:18px; align-items:center; background:var(--paper-deep); border:1px solid var(--gold-pale); border-radius:6px; padding:16px 18px; margin-bottom:20px;}
 .qr-box canvas{background:#fff; border-radius:4px;}
@@ -2433,9 +2434,11 @@ function renderMesas(){
     const { w, h } = mesaSize(m);
     const isSeating = m.table_type === 'asientos';
     const cls = ['mesa-table', m.shape, isSeating ? `side-${m.side || 'ambos'}` : 'service'];
+    const rotation = m.rotation || 0;
     return `
-    <div class="${cls.join(' ')}" data-id="${m.id}" style="left:${m.pos_x}%; top:${m.pos_y}%; width:${w}px; height:${h}px; pointer-events:auto;">
+    <div class="${cls.join(' ')}" data-id="${m.id}" style="left:${m.pos_x}%; top:${m.pos_y}%; width:${w}px; height:${h}px; pointer-events:auto; transform:rotate(${rotation}deg);">
       <button type="button" class="mesa-delete" data-action="delete-mesa" title="Eliminar mesa">&times;</button>
+      ${m.shape !== 'round' ? `<button type="button" class="mesa-rotate" data-action="rotate-mesa" title="Girar 45°">&#8635;</button>` : ''}
       ${isSeating ? '' : `<span class="mesa-icon">${MESA_TYPE_ICONS[m.table_type] || ''}</span>`}
       <span class="mesa-label">${escapeHtml(m.label)}</span>
       ${isSeating ? `<span class="mesa-seats">${m.seats} sillas</span>` : `<span class="mesa-seats">${MESA_TYPE_LABELS[m.table_type]}</span>`}
@@ -2472,13 +2475,26 @@ document.getElementById('mesaForm').addEventListener('submit', async (e) => {
 });
 
 document.getElementById('mesaCanvas').addEventListener('click', async (e) => {
-  const btn = e.target.closest('button[data-action="delete-mesa"]');
-  if (!btn) return;
-  const id = e.target.closest('.mesa-table').dataset.id;
-  if (!confirm('¿Eliminar esta mesa?')) return;
-  const { error } = await supabase.from('evento_mesas_lienzo_blanco').delete().eq('id', id);
-  if (error){ alert('No se pudo eliminar: ' + error.message); return; }
-  await loadMesas();
+  const deleteBtn = e.target.closest('button[data-action="delete-mesa"]');
+  if (deleteBtn){
+    const id = e.target.closest('.mesa-table').dataset.id;
+    if (!confirm('¿Eliminar esta mesa?')) return;
+    const { error } = await supabase.from('evento_mesas_lienzo_blanco').delete().eq('id', id);
+    if (error){ alert('No se pudo eliminar: ' + error.message); return; }
+    await loadMesas();
+    return;
+  }
+
+  const rotateBtn = e.target.closest('button[data-action="rotate-mesa"]');
+  if (rotateBtn){
+    const id = e.target.closest('.mesa-table').dataset.id;
+    const mesa = currentMesas.find(ms => ms.id === id);
+    if (!mesa) return;
+    const rotation = ((mesa.rotation || 0) + 45) % 360;
+    currentMesas = currentMesas.map(ms => ms.id === id ? { ...ms, rotation } : ms);
+    renderMesas();
+    await supabase.from('evento_mesas_lienzo_blanco').update({ rotation }).eq('id', id);
+  }
 });
 
 function wireMesaDrag(){
